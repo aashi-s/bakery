@@ -38,7 +38,71 @@ function formatAlert(feature) {
         "---",
     ].join("\n");
 }
-// Register weather tools
+// Register bakery tools
+const allItems = {
+    "cake": { "flavour": [
+            "vanilla", "chocolate", "strawberry", "banana", "blueberry", "cherry", "coconut", "lemon", "lime", "orange", "peach", "raspberry"
+        ], "size": ["8 inch", "10 inch", "12 inch"] },
+    "cookie": { "flavour": [
+            "chocolate chip", "oatmeal raisin", "peanut butter", "snickerdoodle", "sugar cookie", "vanilla"
+        ], "size": ["8", "12", "24"] },
+    "muffin": { "flavour": [
+            "banana", "blueberry", "cherry", "coconut", "lemon", "lime", "orange", "peach", "raspberry", "strawberry", "vanilla"
+        ], "size": ["8", "12", "24"] },
+};
+server.registerTool("get_items", {
+    description: "Get all baked goods that match the flavor",
+    inputSchema: {
+        flavor: z
+            .string()
+            .describe("The flavor of the item (vanilla, chocolate, strawberry, etc.)"),
+        bakedGood: z
+            .string()
+            .describe("The type of baked good (cake, cookie, muffin, etc.)"),
+    },
+}, async ({ flavor, bakedGood }) => {
+    if (!allItems[bakedGood] || !allItems[bakedGood]["flavour"].includes(flavor)) {
+        const options = [];
+        for (const item of Object.keys(allItems)) {
+            // if the baked good is in the directory, its a partial match
+            if (bakedGood == item) {
+                for (const f of allItems[item]["flavour"]) {
+                    options.push(`${f} ${item}`);
+                }
+                options.push(`(Available in ${allItems[item]["size"].join(", ")})`);
+            }
+            // same if the flavour is in it
+            else if (allItems[item]["flavour"].includes(flavor)) {
+                options.push(`${flavor} ${item} (Available in ${allItems[item]["size"].join(", ")})`);
+            }
+        }
+        // if after eveything there are no matches, return the full catalogue
+        if (options.length == 0) {
+            for (const item of Object.keys(allItems)) {
+                for (const f of allItems[item]["flavour"]) {
+                    options.push(`${f} ${item}`);
+                }
+                options.push(`(Available in ${allItems[item]["size"].join(", ")})`);
+            }
+        }
+        return {
+            content: [
+                {
+                    type: "text",
+                    text: `No matches found for ${flavor} ${bakedGood}. Do you want to try one of these instead? ${options.join(", ")}`,
+                },
+            ],
+        };
+    }
+    return {
+        content: [
+            {
+                type: "text",
+                text: `The ${flavor} ${bakedGood} is available in ${allItems[bakedGood]["size"].join(", ")}.`,
+            },
+        ],
+    };
+});
 server.registerTool("get_recipe", {
     description: "Get a cake recipe",
     inputSchema: {
