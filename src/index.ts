@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { readFile } from 'node:fs/promises';
+import {RESOURCE_MIME_TYPE} from "@modelcontextprotocol/ext-apps/server"
 
 const NWS_API_BASE = "https://api.weather.gov";
 const USER_AGENT = "weather-app/1.0";
@@ -89,10 +91,32 @@ const allItems: Record<string,Record<string, string[]>> = {
     "banana", "blueberry", "cherry", "coconut", "lemon", "lime", "orange", "peach", "raspberry", "strawberry", "vanilla"],"size": ["8", "12", "24"]},
 }
 
+// const resourceUri = "ui://resources/order-form/order-form.html";
+
+// server.registerResource(
+//   resourceUri,
+//   resourceUri,
+//   { mimeType: RESOURCE_MIME_TYPE, description: "Editable baked goods order form" },
+//   async () => {
+//     const html = await readFile(
+//       '/Users/aashishah/bakery/src/resources/order-form/order-form.html',
+//       "utf-8");
+//     return {
+//       contents: [
+//         {
+//           uri: resourceUri,
+//           mimeType: RESOURCE_MIME_TYPE,
+//           text: html
+//         }
+//       ]
+//     };
+//   }
+// );
+
 server.registerTool(
-  "get_items",
+  "place_order",
   {
-    description: "Get all baked goods that match the flavor",
+    description: "Place an order for a specific baked good",
     inputSchema: {
       flavor: z
         .string()
@@ -100,9 +124,24 @@ server.registerTool(
       bakedGood: z
         .string()
         .describe("The type of baked good (cake, cookie, muffin, etc.)"),
+      servings: z
+        .number()
+        .min(1)
+        .describe("The number of servings to order"),
+      pickUpDate: z
+        .string()
+        .describe("The date and time to pick up the order (YYYY-MM-DD HH:MM:SS)"),
+      customizations: z
+        .string()
+        .describe("Any additional customizations for the order"),
     },
+    // _meta: {
+    //   ui: {
+    //     resourceUri: resourceUri
+    //   }
+    // }
   },
-  async ({ flavor, bakedGood }) => {
+  async ({ flavor, bakedGood, servings, pickUpDate, customizations }) => {
     if (!allItems[bakedGood] || !allItems[bakedGood]["flavour"].includes(flavor)) {
       const options = []
       for (const item of Object.keys(allItems)) {
@@ -131,22 +170,124 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `No matches found for ${flavor} ${bakedGood}. Do you want to try one of these instead? ${options.join(", ")}`,
+            text: `No matches found for ${flavor} ${bakedGood}. Do you want to try one of these instead? ${options.join(", ")}`
+          
           },
         ],
       };
     }
 
+    // Calculate size
+    let size = "";
+    if (bakedGood === "cake") {
+      size = servings < 12 ? "8 inch" : servings < 24 ? "10 inch" : "12 inch";
+    } else {
+      size = servings <= 8 ? "8" : servings <= 12 ? "12" : "24";
+    }
+
+    // Split date/time for form fields
+    // const [date, time] = pickUpDate.split(" ");
+
     return {
-      content: [
-        {
-          type: "text",
-          text: `The ${flavor} ${bakedGood} is available in ${allItems[bakedGood]["size"].join(", ")}.`,
-        },
-      ],
-    };
+        content: [
+          {
+            type: "text",
+            text: `The ${flavor} ${bakedGood} is available in the size: ${size}. Your order is ready to be confirmed for pickup on ${pickUpDate}. ${customizations ? `Additional customizations: ${customizations}` : ""}`
+          
+          },
+        ],
+      };
+
+    // return {
+    //   content: [
+    //     {
+    //       type: "resource",
+    //       resource: {
+    //         uri: "ui://order-form",
+    //         _meta: {
+    //           "ui/resourceUri": "ui://order-form", // optional hint for MCP UI
+    //           "initialData": { // structured data for form hydration
+    //             flavor,
+    //             bakedGood,
+    //             servings,
+    //             size,
+    //             pickUpDate,
+    //             customizations: customizations || ""
+    //           }
+    //         },
+    //         mimeType: "text/html",
+    //         text: `The ${flavor} ${bakedGood} is available in the size: ${size}. Your order is ready to be confirmed for pickup on ${pickUpDate}. ${customizations ? `Additional customizations: ${customizations}` : ""}`
+    //       }
+          
+    //     },
+    //     {
+    //       type: "text",
+    //       text: `Click the form above to review or edit your order before submitting.`
+    //     }
+    //   ],
+    // };
   },
 );
+
+
+// server.registerTool(
+//   "get_items",
+//   {
+//     description: "Get all baked goods that match the flavor",
+//     inputSchema: {
+//       flavor: z
+//         .string()
+//         .describe("The flavor of the item (vanilla, chocolate, strawberry, etc.)"),
+//       bakedGood: z
+//         .string()
+//         .describe("The type of baked good (cake, cookie, muffin, etc.)"),
+//     },
+//   },
+//   async ({ flavor, bakedGood }) => {
+//     if (!allItems[bakedGood] || !allItems[bakedGood]["flavour"].includes(flavor)) {
+//       const options = []
+//       for (const item of Object.keys(allItems)) {
+//         // if the baked good is in the directory, its a partial match
+//         if (bakedGood == item)  {
+//           for (const f of allItems[item]["flavour"]) {
+//             options.push(`${f} ${item}`)
+//           }
+//           options.push(`(Available in ${allItems[item]["size"].join(", ")})`)
+//         }
+//         // same if the flavour is in it
+//         else if (allItems[item]["flavour"].includes(flavor)) {
+//           options.push(`${flavor} ${item} (Available in ${allItems[item]["size"].join(", ")})`)
+//         }
+//       }
+//       // if after eveything there are no matches, return the full catalogue
+//       if (options.length == 0) {
+//         for (const item of Object.keys(allItems)) {
+//           for (const f of allItems[item]["flavour"]) {
+//             options.push(`${f} ${item}`)
+//           }
+//           options.push(`(Available in ${allItems[item]["size"].join(", ")})`)
+//         }
+//       }
+//       return {
+//         content: [
+//           {
+//             type: "text",
+//             text: `No matches found for ${flavor} ${bakedGood}. Do you want to try one of these instead? ${options.join(", ")}`,
+//           },
+//         ],
+//       };
+//     }
+
+//     return {
+//       content: [
+//         {
+//           type: "text",
+//           text: `The ${flavor} ${bakedGood} is available in ${allItems[bakedGood]["size"].join(", ")}.`,
+//         },
+//       ],
+//     };
+//   },
+// );
 
 server.registerTool(
   "get_recipe",

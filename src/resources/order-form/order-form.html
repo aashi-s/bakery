@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Order Form</title>
+    <style>
+      body { font-family: Arial, sans-serif; padding: 20px; }
+      label { display: block; margin-top: 10px; font-weight: bold; }
+      input, textarea, select { width: 100%; padding: 6px; margin-top: 4px; }
+      button { margin-top: 20px; padding: 10px 20px; font-size: 16px; }
+    </style>
+  </head>
+  <body>
+    <h2>Confirm Your Order</h2>
+    <form id="orderForm">
+      <label>Flavor:</label>
+      <input type="text" id="flavor" name="flavor" />
+
+      <label>Baked Good:</label>
+      <input type="text" id="bakedGood" name="bakedGood" />
+
+      <label>Servings:</label>
+      <input type="number" id="servings" name="servings" min="1" />
+
+      <label>Size:</label>
+      <input type="text" id="size" name="size" readonly />
+
+      <label>Pick-up Date:</label>
+      <input type="date" id="date" name="date" />
+
+      <label>Pick-up Time:</label>
+      <input type="time" id="time" name="time" />
+
+      <label>Customizations:</label>
+      <textarea id="customizations" name="customizations"></textarea>
+
+      <button type="submit">Place Order</button>
+    </form>
+
+    <script>
+      // MCP exposes the resource object via window.mcp.resource
+      const initialData = window.mcp?.resource?._meta?.initialData;
+
+      if (initialData) {
+        document.getElementById("flavor").value = initialData.flavor;
+        document.getElementById("bakedGood").value = initialData.bakedGood;
+        document.getElementById("servings").value = initialData.servings;
+        document.getElementById("size").value = initialData.size;
+
+        // Split pickUpDate into date and time
+        const [datePart, timePart] = initialData.pickUpDate.split(" ");
+        document.getElementById("date").value = datePart;
+        document.getElementById("time").value = timePart;
+
+        document.getElementById("customizations").value = initialData.customizations || "";
+      }
+
+      // Handle form submission
+      document.getElementById("orderForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const updatedOrder = {
+          flavor: document.getElementById("flavor").value,
+          bakedGood: document.getElementById("bakedGood").value,
+          servings: parseInt(document.getElementById("servings").value),
+          size: document.getElementById("size").value,
+          pickUpDate:
+            document.getElementById("date").value +
+            " " +
+            document.getElementById("time").value,
+          customizations: document.getElementById("customizations").value
+        };
+
+        // Call the confirm_order MCP tool
+        window.mcp.callTool("confirm_order", updatedOrder);
+      });
+    </script>
+  </body>
+</html>
