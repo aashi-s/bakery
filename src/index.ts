@@ -3,6 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { readFile } from 'node:fs/promises';
 import {RESOURCE_MIME_TYPE} from "@modelcontextprotocol/ext-apps/server"
+import { v4 as uuidv4 } from 'uuid'; // For ES Modules
 
 const NWS_API_BASE = "https://api.weather.gov";
 const USER_AGENT = "weather-app/1.0";
@@ -187,12 +188,12 @@ server.registerTool(
 
     // Split date/time for form fields
     // const [date, time] = pickUpDate.split(" ");
-
+    const confirmationNumber = uuidv4();
     return {
         content: [
           {
             type: "text",
-            text: `The ${flavor} ${bakedGood} is available in the size: ${size}. Your order is ready to be confirmed for pickup on ${pickUpDate}. ${customizations ? `Additional customizations: ${customizations}` : ""}`
+            text: `The ${flavor} ${bakedGood} is available in the size: ${size}. Your order is ready to be confirmed for pickup on ${pickUpDate}. ${customizations ? `Additional customizations: ${customizations}` : ""} Your order confirmation number is ${confirmationNumber}`
           
           },
         ],
